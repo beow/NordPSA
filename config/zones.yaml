@@ -467,11 +467,12 @@ stability:
   #
   # mode: commit – synkron, kan kopplas in/ur (p_online i dispatch; fast om p_min_pu = p_max_pu)
   #       syncon – synkronkompensator, alltid inkopplad, ingen aktiv effekt
-  #       gfm    – nätbildande omriktare: E_k = H·avail·p_nom oavsett drift, S_k = 0
+  #       gfm    – nätbildande omriktare: E_k = H·avail·p_nom, S_k = sk_pu·avail·p_nom, oavsett drift
   #       ibr    – nätföljande omriktare: ingen tröghet, räknas med vikten ibr_w i SCR-kravet
   # H [s], cos_phi [–], xd2 = X''_d [pu], m_min = minsta stabila last (andel av inkopplad
   # effekt), avail = tillgänglighetsfaktor för gfm, ibr_w = vikt i SCR-kravets P_IBR,
-  # i_ibr = omriktarens felström [pu av märkström] (räknas bara med sk_include_ibr).
+  # i_ibr = omriktarens felström [pu av märkström] (räknas bara med sk_include_ibr),
+  # sk_pu = gfm-omriktarens felström [pu av märkström].
   x_t: 0.12                      # ⚠️ ANTAGANDE: maskintransformatorns reaktans, 0,10–0,15 pu
   # Zonens vikt i det nordiska systemvärdet Σ_z w_z·E_k,z. DK-zonen är elektriskt två system:
   # DK1 tillhör det kontinentala synkronområdet, DK2 det nordiska. ⚠️ 0,35 ≈ DK2:s andel,
