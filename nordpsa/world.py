@@ -41,6 +41,7 @@ def apply_cost_scenario(cfg: dict, name: str) -> None:
         else:
             oc_kw = p["oc_eur_per_kw"] * idc                       # OC' [EUR/kW]
             tgt["overnight_eur_per_w"] = oc_kw / 1000.0            # EUR/W
+            tgt["build_years"]         = p["build_years"]          # för byggränta vid zonränta
             tgt["fom_fraction"]        = p["fom_eur_per_kw"] / oc_kw
             tgt["vom_eur_per_mwh"]     = p["vom_eur_per_mwh"]
             print(f"     {tech:<14} IDC×{idc:.3f}  overnight {oc_kw/1000:.3f} €/W  "
@@ -169,6 +170,44 @@ def prepare_config(cfg: dict, s: dict) -> dict:
                 print(f"  → expansion-NTC: {link[0]}-{link[1]} {link[2]} → {new} MW")
                 link[2] = new
 
+    if sc["cost_scale"]:
+        if not sc["cost"]:
+            raise SystemExit("scenario.cost_scale kräver scenario.cost")
+        scen = cfg["cost_scenarios"][sc["cost"]]
+        for tech, f in sc["cost_scale"].items():
+            if not isinstance(scen.get(tech), dict):
+                raise SystemExit(f"scenario.cost_scale: okänd teknik '{tech}' i kostnadsscenariot '{sc['cost']}'")
+            if not float(f) > 0:
+                raise SystemExit(f"scenario.cost_scale: faktorn för '{tech}' måste vara > 0")
+            # Skalar scenariots data i den här körningens cfg, så att även exogen kärnkraft som prissätts
+            # direkt ur scenariot (nuclear.add_fixed) får samma kostnad.
+            for key in ("oc_eur_per_kw", "power_eur_per_kw", "energy_eur_per_kwh"):
+                if key in scen[tech]:
+                    scen[tech][key] *= float(f)
+            print(f"  → kostnad: {tech} overnight × {float(f):g}")
+
+    if sc["build_years"]:
+        if not sc["cost"]:
+            raise SystemExit("scenario.build_years kräver scenario.cost")
+        scen = cfg["cost_scenarios"][sc["cost"]]
+        for tech, years in sc["build_years"].items():
+            if not isinstance(scen.get(tech), dict):
+                raise SystemExit(f"scenario.build_years: okänd teknik '{tech}' i kostnadsscenariot '{sc['cost']}'")
+            if not float(years) >= 0:
+                raise SystemExit(f"scenario.build_years: byggtiden för '{tech}' måste vara ≥ 0")
+            print(f"  → byggtid: {tech} {scen[tech]['build_years']} → {float(years):g} år")
+            scen[tech]["build_years"] = float(years)
+
+    if sc["vom"]:
+        if not sc["cost"]:
+            raise SystemExit("scenario.vom kräver scenario.cost")
+        scen = cfg["cost_scenarios"][sc["cost"]]
+        for tech, vom in sc["vom"].items():
+            if not isinstance(scen.get(tech), dict) or "vom_eur_per_mwh" not in scen[tech]:
+                raise SystemExit(f"scenario.vom: okänd teknik '{tech}' i kostnadsscenariot '{sc['cost']}'")
+            print(f"  → rörlig kostnad: {tech} {scen[tech]['vom_eur_per_mwh']} → {float(vom):g} €/MWh")
+            scen[tech]["vom_eur_per_mwh"] = float(vom)
+
     if sc["cost"]:
         apply_cost_scenario(cfg, sc["cost"])
 
@@ -269,6 +308,12 @@ def prepare_config(cfg: dict, s: dict) -> dict:
         disc = {z: float(r) for z, r in vre["offwind_discount_rate_by_zone"].items()}
         cfg["costs"].setdefault("wind_offshore", {})["discount_rate_by_zone"] = disc
         print("  → havsvind-diskontoränta: " + ", ".join(f"{z} {r:.0%}" for z, r in disc.items()))
+    if vre["offwind_fixed_mw"]:
+        fixed = {str(z): float(mw) for z, mw in vre["offwind_fixed_mw"].items()}
+        bad = [z for z in fixed if z not in cfg["zones"]]
+        if bad:
+            raise SystemExit(f"vre.offwind_fixed_mw: okända zoner {bad}")
+        cfg["costs"].setdefault("wind_offshore", {})["fixed_mw"] = fixed
 
     if s["heat"]["enabled"]:
         cfg.setdefault("heat", {})["enabled"] = True

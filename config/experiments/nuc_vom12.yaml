@@ -1,0 +1,4 @@
+# Kärnkraftens rörliga kostnad 12 €/MWh i stället för LMA26:s 9 (uran 5,2 + rörlig D&U 3,8),
+# dvs. plus ~3 €/MWh kärnavfallsavgift (Forsmark 3,1 öre/kWh 2026, Riksgälden). Gäller all kärnkraft.
+scenario:
+  vom: {nuclear: 12}

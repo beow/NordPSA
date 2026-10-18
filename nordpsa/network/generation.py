@@ -6,7 +6,7 @@ import pandas as pd
 import pypsa
 
 from nordpsa.profiles.nuclear_availability import availability_timeseries
-from nordpsa.network.costs import annualized_cost, crf, scenario_overnight_mw
+from nordpsa.network.costs import annualized_cost, crf, overnight_at_rate, scenario_overnight_mw
 
 
 # Nuclear: 1.0 = must-run låst till faktisk produktion (p_min_pu = p_max_pu).
@@ -128,8 +128,8 @@ def add_extra_nuclear(n: pypsa.Network, extra_nuclear: list | None, ccfg: dict,
         return
     tcfg     = ccfg["nuclear"]
     mc       = tcfg["vom_eur_per_mwh"]
-    # Per-zon diskontoränta (nuclear.discount_rate_by_zone) → annualiserad kapital-
-    # kostnad räknas om per zon. Default = global r. Påverkar bara EXTENDABLE expansion.
+    # Per-zon diskontoränta (nuclear.discount_rate_by_zone) → byggränta OCH annualiserad
+    # kapitalkostnad räknas om per zon. Default = global r. Påverkar bara EXTENDABLE expansion.
     disc_by_zone = tcfg.get("discount_rate_by_zone") or {}
     params   = synth_params or {}
     # min_load_frac_exp (nuclear.new_min_load) gäller BARA NY kärnkraft; befintliga flottan
@@ -141,10 +141,8 @@ def add_extra_nuclear(n: pypsa.Network, extra_nuclear: list | None, ccfg: dict,
             print(f"  Varning: kärnkrafts-zon {zone} saknas — hoppar över")
             continue
         r_zone   = float(disc_by_zone.get(zone, r))
-        cap_cost = annualized_cost(
-            tcfg["overnight_eur_per_w"], tcfg["lifetime_years"], r_zone,
-            tcfg.get("fom_fraction", fom_fraction)
-        ) * n_years
+        oc, fom  = overnight_at_rate(tcfg, r, r_zone, fom_fraction)
+        cap_cost = annualized_cost(oc, tcfg["lifetime_years"], r_zone, fom) * n_years
         p_max     = availability_timeseries(params, snapshots, int(n_react), seed=int(seed))
         p_min     = (p_max * min_frac).clip(lower=0)
         p_nom_max = n_react * mw_each
@@ -244,12 +242,11 @@ def add_vre(
             tcfg       = ccfg[cost_key]
             mc         = tcfg["vom_eur_per_mwh"]
             extendable = tcfg["extendable"]
-            # Per-zon diskontoränta (vre.offwind_discount_rate_by_zone) → egen
+            # Per-zon diskontoränta (vre.offwind_discount_rate_by_zone) → egen byggränta och
             # annualiserad kapitalkostnad för den zonen/tekniken. Default = global r.
             r_zone     = float((tcfg.get("discount_rate_by_zone") or {}).get(zone, r))
-            cap_cost   = annualized_cost(
-                tcfg["overnight_eur_per_w"], tcfg["lifetime_years"], r_zone, tcfg.get("fom_fraction", fom_fraction)
-            ) * n_years
+            oc, fom    = overnight_at_rate(tcfg, r, r_zone, fom_fraction)
+            cap_cost   = annualized_cost(oc, tcfg["lifetime_years"], r_zone, fom) * n_years
 
             p_nom = vre_noms.get(zone, {}).get(nom_key, 0)
             col   = f"{zone}_{carrier}"
@@ -271,6 +268,32 @@ def add_vre(
                 marginal_cost=mc,
                 capital_cost=cap_cost if extendable else 0.0,
             )
+
+    # Exogen havsvind (vre.offwind_fixed_mw): egen generator '{zon} wind_offshore fixed' UTÖVER den
+    # utbyggbara. Extendable-pinnad (p_nom_min = p_nom_max = p_nom) så att kapexen hamnar i
+    # objective_constant, som '{zon} nuclear fixed'; dispatch --from fryser den som allt annat.
+    tcfg = ccfg["wind_offshore"]
+    for zone, mw in (tcfg.get("fixed_mw") or {}).items():
+        col = f"{zone}_wind_offshore"
+        if col not in vre_profiles.columns:
+            raise SystemExit(f"vre.offwind_fixed_mw: ingen havsvindsprofil för {zone}")
+        r_zone   = float((tcfg.get("discount_rate_by_zone") or {}).get(zone, r))
+        oc, fom  = overnight_at_rate(tcfg, r, r_zone, fom_fraction)
+        cap_cost = annualized_cost(oc, tcfg["lifetime_years"], r_zone, fom) * n_years
+        n.add(
+            "Generator", f"{zone} wind_offshore fixed",
+            bus=zone,
+            carrier="wind_offshore",
+            p_nom=mw,
+            p_nom_min=mw,
+            p_nom_max=mw,
+            p_nom_extendable=True,
+            p_max_pu=vre_profiles[col],
+            marginal_cost=tcfg["vom_eur_per_mwh"],
+            capital_cost=cap_cost,
+        )
+        print(f"  → fast havsvind {zone}: {mw:.0f} MW, CF={vre_profiles[col].mean():.3f}, "
+              f"r={r_zone:.0%}, kapital {cap_cost/n_years/1e3:.0f} €/kW/år")
 
 
 def add_gas(

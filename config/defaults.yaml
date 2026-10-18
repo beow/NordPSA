@@ -19,6 +19,12 @@ period:
 
 scenario:
   cost: null                # namn i zones.yaml:cost_scenarios, null = dagens kostnader
+  cost_scale: {}            # fri tabell, teknik: faktor på kostnadsscenariots overnight (före byggränta; batteri:
+                            # effekt- och energidel); fast D&U i €/kW/år oförändrad. Kräver cost
+  build_years: {}           # fri tabell, teknik: byggtid (år) i stället för kostnadsscenariots; styr byggräntan
+                            # OC·(1 + byggår/2·r). Kräver cost
+  vom: {}                   # fri tabell, teknik: rörlig kostnad (€/MWh) i stället för kostnadsscenariots;
+                            # gäller teknikens alla enheter (även befintlig och exogen). Kräver cost
   demand: null              # namn i zones.yaml:demand_scenarios, null = dagens last
   battery_total: null       # [GW, timmar]: skala om demand-scenariots batterier (behåll zonfördelningen)
   post_expansion_ntc: false # applicera zones.yaml:links_expansion_overrides (framtida nät)
@@ -34,6 +40,8 @@ nuclear:
 vre:
   onwind_capfac_increase: 0.0   # relativ CF-höjning landvind (potens-transform)
   offwind_capfac_increase: 0.0  # relativ CF-höjning havsvind
+  offwind_fixed_mw: {}          # fri tabell, zon: MW EXOGEN havsvind ('{zon} wind_offshore fixed', kostnadssatt,
+                                # utöver det modellen bygger själv; zonens potentialtak gäller inte den)
   offwind_discount_rate_by_zone: {}  # fri tabell, zon: ränta för havsvind
   onshore_potential_scale: 1.0  # skalar demand-scenariots landvindspotential (pnom_max_mw)
 

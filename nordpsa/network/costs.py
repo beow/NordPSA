@@ -17,6 +17,20 @@ def annualized_cost(overnight_eur_per_w: float, lifetime: int,
     return oc_mw * (crf(lifetime, r) + fom_fraction)
 
 
+def overnight_at_rate(tcfg: dict, r_global: float, r: float,
+                      fom_fraction: float) -> tuple[float, float]:
+    """(overnight €/W, fom_fraction) med byggräntan räknad med räntan r i stället för den
+    globala. cfg['costs'][tech]['overnight_eur_per_w'] innehåller byggräntan vid r_global
+    (apply_cost_scenario); här byts den mot (1 + byggår/2·r). Fast D&U i absoluta tal bevaras.
+    Utan byggår (inget kostnadsscenario) eller vid samma ränta: oförändrat."""
+    oc, fom = tcfg["overnight_eur_per_w"], tcfg.get("fom_fraction", fom_fraction)
+    by = tcfg.get("build_years")
+    if by is None or r == r_global:
+        return oc, fom
+    oc_r = oc / (1.0 + by / 2 * r_global) * (1.0 + by / 2 * r)
+    return oc_r, fom * oc / oc_r
+
+
 def scenario_overnight_mw(cfg: dict, tech: str, name: str = "svk_2040",
                            max_hours: float | None = None):
     """Overnight €/MW (INKL. byggränta IDC) + (lifetime, fom_fraction, vom) för en

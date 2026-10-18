@@ -72,6 +72,55 @@ def test_cost_scenario_adds_interest_during_construction():
     assert cfg["costs"]["nuclear"]["fom_fraction"] * p["oc_eur_per_kw"] * idc == pytest.approx(p["fom_eur_per_kw"])
 
 
+def test_cost_scale_scales_overnight_before_interest_and_keeps_fom():
+    base, _ = _prepare()
+    cfg, _ = _prepare(sets=["scenario.cost_scale={nuclear: 1.5}"])
+    oc = lambda c: c["costs"]["nuclear"]["overnight_eur_per_w"]
+    assert oc(cfg) == pytest.approx(1.5 * oc(base))
+    # absolut fast D&U (€/kW/år) oförändrad
+    fom = lambda c: c["costs"]["nuclear"]["fom_fraction"] * oc(c)
+    assert fom(cfg) == pytest.approx(fom(base))
+    assert cfg["costs"]["wind_offshore"]["overnight_eur_per_w"] == pytest.approx(
+        base["costs"]["wind_offshore"]["overnight_eur_per_w"])
+
+
+def test_build_years_changes_interest_during_construction():
+    base, _ = _prepare()
+    cfg, _ = _prepare(sets=["scenario.build_years={nuclear: 10}"])
+    r = base["costs"]["discount_rate"]
+    p = base["cost_scenarios"]["svk_2040"]["nuclear"]
+    oc = lambda c: c["costs"]["nuclear"]["overnight_eur_per_w"]
+    assert oc(cfg) / oc(base) == pytest.approx((1 + 10 / 2 * r) / (1 + p["build_years"] / 2 * r))
+    assert cfg["costs"]["nuclear"]["build_years"] == 10
+
+
+def test_zone_rate_also_sets_interest_during_construction():
+    from nordpsa.network.costs import overnight_at_rate
+    cfg, _ = _prepare()
+    t = cfg["costs"]["nuclear"]
+    r = cfg["costs"]["discount_rate"]
+    oc4, fom4 = overnight_at_rate(t, r, 0.04, 0.02)
+    oc0 = t["overnight_eur_per_w"] / (1 + t["build_years"] / 2 * r)
+    assert oc4 == pytest.approx(oc0 * (1 + t["build_years"] / 2 * 0.04))
+    assert fom4 * oc4 == pytest.approx(t["fom_fraction"] * t["overnight_eur_per_w"])   # absolut D&U bevarad
+    assert overnight_at_rate(t, r, r, 0.02) == (t["overnight_eur_per_w"], t["fom_fraction"])
+
+
+def test_vom_replaces_scenario_variable_cost_only_for_named_tech():
+    base, _ = _prepare()
+    cfg, _ = _prepare(sets=["scenario.vom={nuclear: 12}"])
+    assert cfg["costs"]["nuclear"]["vom_eur_per_mwh"] == 12.0
+    assert cfg["costs"]["nuclear"]["overnight_eur_per_w"] == pytest.approx(base["costs"]["nuclear"]["overnight_eur_per_w"])
+    assert cfg["costs"]["gas"]["vom_eur_per_mwh"] == base["costs"]["gas"]["vom_eur_per_mwh"]
+    with pytest.raises(SystemExit):
+        _prepare(sets=["scenario.vom={nuklear: 12}"])
+
+
+def test_cost_scale_rejects_unknown_tech():
+    with pytest.raises(SystemExit):
+        _prepare(sets=["scenario.cost_scale={nuklear: 1.5}"])
+
+
 def test_battery_total_rescales_scenario_batteries():
     _, extras = _prepare(sets=["scenario.battery_total=[25, 4]"])
     assert sum(p for _, p, _ in extras["batteries"]) == pytest.approx(25_000)
@@ -120,3 +169,10 @@ def test_price_scale_multiplies_cable_prices_after_scenario_level():
         assert (mp["DE-LU"] / mp["DE-LU"].mean()).tolist() == pytest.approx(  # timformen bevaras
             (base["DE-LU"] / base["DE-LU"].mean()).tolist())
         assert mp["SE-S"].mean() == pytest.approx(40.0)                       # nordiska serier orörda
+
+
+def test_offwind_fixed_mw_reaches_cost_config():
+    cfg, _ = _prepare(sets=["vre.offwind_fixed_mw={DK: 3000, SE-N: 1000}"])
+    assert cfg["costs"]["wind_offshore"]["fixed_mw"] == {"DK": 3000.0, "SE-N": 1000.0}
+    with pytest.raises(SystemExit):
+        _prepare(sets=["vre.offwind_fixed_mw={XX: 1000}"])
