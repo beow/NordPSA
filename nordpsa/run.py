@@ -182,6 +182,13 @@ def _stability_sdata(cfg: dict, s: dict) -> dict:
             raise SystemExit(f"stability: okänd zon {zone!r}")
     sdata = stability_data(st["tech"], st["sync_weight"], cfg)
     sdata["scr_joint"] = st["scr_joint"]
+    if st["scr_exempt"] is not None:
+        sdata["scr_exempt"] = [str(z) for z in st["scr_exempt"]]
+    ext = {str(z): float(v) for z, v in (st["sk_external_gva"] or {}).items()}
+    bad = [z for z in list(ext) + list(sdata.get("scr_exempt") or []) if z not in cfg["zones"]]
+    if bad:
+        raise SystemExit(f"stability: okända zoner {bad}")
+    sdata["sk_external_gva"] = ext
     try:
         scr_joint(sdata, list(cfg["zones"]))
     except ValueError as e:
@@ -205,6 +212,7 @@ def _stability_constraints(n, cfg: dict, s: dict) -> list:
     if st["scr_min"]:
         print(f"Stabilitetskrav (nätstyrka), SCR ≥ {st['scr_min']:g} mot omriktarinmatning, "
               f"undantag {sdata.get('scr_exempt')}, "
+              + (f"externt bidrag {sdata['sk_external_gva']} GVA, " if sdata.get("sk_external_gva") else "")
               + (f"gemensamt {sdata['scr_joint']}, " if sdata["scr_joint"] else "")
               + (f"mjukt, straff {spen:g} €/(MVA·h)" if spen else "HÅRT"))
     for line in stability_feasibility_report(n, sdata, st["ek_system_gws"],

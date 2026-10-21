@@ -23,7 +23,9 @@ kärnkraft, strömkraft) och fasta j-enheter: konstanter ur data.
 
 SCR-kravet mäts mot omriktarnas faktiska inmatning, så LP:t kan uppfylla det genom att
 koppla in mer synkront, bygga synkronkompensatorer eller nätbildande batterier, eller
-SPILLA vind/sol. Zoner i zones.yaml:stability.scr_exempt (DK) får inget krav.
+SPILLA vind/sol. Zoner i zones.yaml:stability.scr_exempt (DK) får inget krav (inställningen
+stability.scr_exempt ersätter listan). stability.sk_external_gva lägger ett FAST bidrag från
+AC-grannar (GVA) till zonens S_k i kravet — oberoende av flödet över gränsen.
 
 Gemensamt krav (sdata["scr_joint"] = {värd: {zon: andel}}, t.ex. {SE-S: {DK: 0.35}}): en
 andel a av en undantagen zon läggs in i värdzonens krav, med både sin styvhet och sin
@@ -96,8 +98,9 @@ def scr_joint(sdata: dict, zones: list) -> dict:
 
     Bara undantagna zoner får läggas in (annars räknas de två gånger), värden måste ha ett
     eget krav, och en zons andelar får tillsammans vara högst 1."""
-    joint = {h: {z: float(a) for z, a in (m or {}).items()}
+    joint = {h: {z: float(a) for z, a in (m or {}).items() if a}      # andel 0/None = borttagen
              for h, m in (sdata.get("scr_joint") or {}).items()}
+    joint = {h: m for h, m in joint.items() if m}
     exempt = set(sdata.get("scr_exempt") or [])
     used: dict = {}
     for host, members in joint.items():
@@ -225,7 +228,8 @@ def stability_constraints(sdata: dict, ek_system_gws: float | None, ek_zone_floo
                         n_ibr += 1
                 if not n_ibr:                          # ingen omriktare i zonen
                     continue
-                rhs = -sum(a * ks[zz] for zz, a in parts.items())
+                ext = sdata.get("sk_external_gva") or {}       # fast bidrag från AC-grannar [GVA]
+                rhs = -sum(a * (ks[zz] + 1e3 * float(ext.get(zz, 0.0))) for zz, a in parts.items())
                 _require(terms, rhs, f"custom-stability-scr-{z}", scr_slack_penalty)
 
     return _extra_functionality
@@ -275,7 +279,8 @@ def stability_feasibility_report(n, sdata: dict, ek_system_gws: float | None,
         joint = scr_joint(sdata, zones)
         for z in _scr_zones(sdata, zones):
             parts = {z: 1.0, **joint.get(z, {})}
-            skz = sum(a * sk[zz] for zz, a in parts.items())
+            ext = sdata.get("sk_external_gva") or {}
+            skz = sum(a * (sk[zz] + 1e3 * float(ext.get(zz, 0.0))) for zz, a in parts.items())
             pavz = sum(a * pav[zz] for zz, a in parts.items())
             short = skz < float(scr_min) * pavz
             label = "+".join([z] + [f"{a:g}·{zz}" for zz, a in parts.items() if zz != z])

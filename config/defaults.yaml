@@ -88,7 +88,11 @@ stability:                  # krav på rotationsenergi (data: zones.yaml:stabili
                             # av timmarna i alla zoner. ⚠️ Zonaggregat, inte SCR i en nätpunkt
   scr_joint: {}             # fri tabell, värdzon: {undantagen zon: andel}. Andelen av zonens styvhet OCH
                             # omriktarinmatning läggs i värdzonens SCR-krav, t.ex. {SE-S: {DK: 0.35}}
-                            # = DK2 via Öresund. ⚠️ andelen gäller hela zonen (KVV och vind/sol lika)
+                            # = DK2 via Öresund. ⚠️ andelen gäller hela zonen (KVV och vind/sol lika).
+                            # Andel 0 tar bort en medlem (t.ex. {SE-S: {DK: 0}} när DK får eget krav)
+  scr_exempt: null          # lista med zoner utan eget SCR-krav; null = zones.yaml:stability.scr_exempt ([DK])
+  sk_external_gva: {}       # fri tabell, zon: GVA. FAST kortslutningsbidrag från AC-grannar i zonens SCR-krav
+                            # (t.ex. DK1–DE, DK2–SE4), oberoende av flödet. ⚠️ antagande, se docs
   sync_weight: {}           # fri tabell, zon: vikt — override på zones.yaml:stability.sync_weight
   tech: {}                  # fri tabell, teknikklass: {H: …, m_min: …} — override på zones.yaml
 

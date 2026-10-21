@@ -123,13 +123,15 @@ def toy():
 
 
 def solve_toy(sys_gws=None, floors=None, weights=None, penalty=None, scr=None, exempt=None,
-              joint=None):
+              joint=None, ext=None):
     n = toy()
     sd = stability_data(sync_weight=weights or {})
     if exempt is not None:
         sd["scr_exempt"] = exempt
     if joint:
         sd["scr_joint"] = joint
+    if ext:
+        sd["sk_external_gva"] = ext
     cb = (stability_constraints(sd, sys_gws, floors or {}, penalty, scr)
           if (sys_gws or floors or scr) else None)
     status, _ = n.optimize(solver_name="highs", extra_functionality=cb)
@@ -255,9 +257,24 @@ def test_scr_joint_validation():
     for bad in ({"A": {"C": 0.3}},                    # okänd zon
                 {"B": {"B": 0.3}},                    # värden undantagen
                 {"B": {"A": 0.3}},                    # A är inte undantagen (dubbelräkning)
-                {"A": {"B": 0.0}}, {"A": {"B": 1.5}}):
+                {"A": {"B": -0.1}}, {"A": {"B": 1.5}}):
         with pytest.raises(ValueError):
             scr_joint(dict(base, scr_joint=bad), zones)
+    # andel 0 tar bort medlemmen (och en värd utan medlemmar) — även om zonen inte längre är undantagen
+    assert scr_joint(dict(base, scr_joint={"A": {"B": 0}}), zones) == {}
+    assert scr_joint(dict(SD, scr_exempt=[], scr_joint={"A": {"B": 0}}), zones) == {}
+
+
+def test_external_short_circuit_credit_relaxes_scr():
+    """Ett fast bidrag från AC-grannar (GVA) läggs till zonens S_k i kravet: med ett stort bidrag i B
+    behöver gasen i B inte kopplas in för B:s vind, och systemet blir billigare."""
+    n0, s0, r0 = solve_toy(scr=1.5, exempt=[])
+    n1, s1, r1 = solve_toy(scr=1.5, exempt=[], ext={"B": 10.0})
+    assert s0 == s1 == "ok"
+    assert n1.objective < n0.objective - 1.0
+    on = r1["stability_online"]
+    sk_b = on["B gas"] * S_GAS + 10.0 * 1e3
+    assert (sk_b >= 1.5 * n1.generators_t.p["B wind"] - 1e-4).all()
 
 
 def test_gfm_share_reduces_scr_load(net):
