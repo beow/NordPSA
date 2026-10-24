@@ -85,8 +85,9 @@ def show_rows(*balances):
             or any(float(b[r].abs().max()) > 1e-9 for b in balances)]
 
 
-def country_balance(res_label):
-    """Energibalans per land (medel TWh/år) för en given körning — alla poster oberoende."""
+def zone_balance(res_label):
+    """Energibalans per ZON (medel TWh/år; index ZONES, kolumnen 'country' = land). Samma poster som
+    country_balance, före summeringen per land."""
     RES_ = RESULTS_DIR / res_label
     cfg  = load_config()
     nn = pypsa.Network(); nn.import_from_netcdf(RES_ / 'network.nc')
@@ -208,6 +209,12 @@ def country_balance(res_label):
     d['kons_total'] = (d['load_twh'] + d['h2_elec'] + d['heat_elec'] + d['ev_elec'] + d['syncon_elec']
                        + d['kont_export'] + d['intern_export']
                        - d['batt_net'] - d['DSR'])
+    return d.set_index(pd.Index(ZONES, name='zone'))
+
+
+def country_balance(res_label):
+    """Energibalans per land (medel TWh/år) för en given körning — alla poster oberoende."""
+    d = zone_balance(res_label)
     # SHOW_ROWS + de råa källposterna som slås ihop i visningen ('hydro'/'ror' → 'vatten',
     # 'slack' ingår i prod_twh). Importörer behöver dem uppdelade — scripts/nordpsa_overview.py
     # ritar magasin och älvkraft som separata boxar. Tabeller indexerar SHOW_ROWS explicit,
