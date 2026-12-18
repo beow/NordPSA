@@ -6,9 +6,17 @@ modes: [dispatch]
 nuclear:
   new_min_load: 1.0
 
+grid:
+  # Snitt 2 = 5400 MW i dagens värld (2026-12-18; var zones.yaml:s 7300). Modellens enda nord–syd-gräns
+  # står i verkligheten för snitt 2 + snitt 3 (inne i SE3) + nätet däremellan. Svep 7300/5800/5400/5000/30000
+  # med omsökt ankare (run733/780/787/784/734): 5400 ger SE-S − SE-N ~22 €/MWh (faktiskt 20,3) och
+  # prisskillnad i ~54 % av timmarna (58), med svensk magasinsdrift ~+2,7 TWh (uppmätt +2,24).
+  # 5000 skjuter över (27,3) och låser in vatten i SE-N; 2040-världen har eget snitt 2 (9000).
+  ntc_override: {"SE-N:SE-S": 5400}
+
 dispatch:
   # Ankare per zon för DAGENS flotta. 2040-kurvans egna ankare är kalibrerade mot 2040-systemet
-  # och ger fel magasindrift här. 2026-10-03: run458:s ankare (27,1/47,5/25,8/58,1/47,5) × 1,1813 efter
-  # budtrappa per zon — driftsökning run522–525 (temp/anchor_search.py): run525 +3,06 TWh mot uppmätt
-  # +3,13. ⚠️ Sökt med NO-N-bredd 120 (baslinjen blev 110).
-  terminal_anchor: {SE-N: 32.01, SE-S: 56.11, NO-N: 30.48, NO-S: 68.63, FI: 56.11}
+  # och ger fel magasindrift här. 2026-12-18: run458:s ankare (27,1/47,5/25,8/58,1/47,5) × 0,96 med
+  # snitt 2 = 5400 — driftsökning run785–788 (temp/anchor_search.py): run787 +3,28 TWh mot uppmätt +3,13.
+  # (Före 2026-12-18: × 1,1813 vid snitt 2 = 7300, run522–525.)
+  terminal_anchor: {SE-N: 26.02, SE-S: 45.60, NO-N: 24.77, NO-S: 55.78, FI: 45.60}

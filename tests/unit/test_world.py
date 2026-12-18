@@ -26,7 +26,10 @@ def test_today_freezes_every_technology_and_keeps_todays_grid():
     cfg, extras = _prepare("dispatch", "today", capacities="config")
     assert all(not t.get("extendable", False)
                for t in cfg["costs"].values() if isinstance(t, dict))
-    assert cfg["links"] == base["links"]                           # inget framtida nät
+    # inget framtida nät; bara snitt 2 skiljer (today.yaml: 5400, snitt 2 + 3 i verkligheten)
+    assert [l for l in cfg["links"] if l[:2] != ["SE-N", "SE-S"]] == \
+           [l for l in base["links"] if l[:2] != ["SE-N", "SE-S"]]
+    assert _link(cfg, "SE-N", "SE-S") == 5400
     assert [b[0] for b in extras["batteries"]] == [b[0] for b in base["baseline_batteries"]]
     assert cfg["costs"]["hydro"]["spill_cost_eur_per_mwh"] == 0.1  # dispatch-värdet
 
