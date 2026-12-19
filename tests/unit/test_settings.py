@@ -19,7 +19,8 @@ def test_today_world_has_todays_system_and_own_anchors():
     s = settings.resolve("dispatch", "today", capacities="config")
     assert s["scenario"]["cost"] is None and s["scenario"]["demand"] is None
     assert s["nuclear"]["add"] == [] and s["heat"]["enabled"] is False
-    assert s["dispatch"]["terminal_anchor"]["SE-N"] == pytest.approx(26.02)   # run458:s 27,1 × 0,96 (snitt 2 = 5400)
+    assert s["scenario"]["dk_thermal_all"] is True and s["market"]["in_service_dates"] is True
+    assert s["dispatch"]["terminal_anchor"]["SE-N"] == pytest.approx(25.20)   # run458:s 27,1 × 0,93 (run793)
 
 
 def test_today_world_refuses_expansion():

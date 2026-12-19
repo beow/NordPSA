@@ -15,9 +15,10 @@ def _cfg(sets=()):
     return cfg
 
 
-def test_in_service_dates_are_off_by_default():
-    assert _cfg()["market_in_service"] == {}
-    assert _cfg(["market.in_service_dates=true"])["market_in_service"] == {"DK GB": "2023-12-29 15:00"}
+def test_in_service_dates_are_on_in_todays_world():
+    # worlds/today.yaml slår på dem sedan 2026-12-19 (run793); defaults.yaml har dem av (2040: hela perioden)
+    assert _cfg()["market_in_service"] == {"DK GB": "2023-12-29 15:00"}
+    assert _cfg(["market.in_service_dates=false"])["market_in_service"] == {}
 
 
 @pytest.mark.parametrize("elasticity", [False, True])
