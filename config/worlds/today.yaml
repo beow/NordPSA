@@ -25,6 +25,9 @@ grid:
   # med NO1 − SE3 > 5 €/MWh (46 % av timmarna) var i snitt 429 MW trots erbjuden kapacitet ~1850; modellen körde
   # länken fullt och exporterade 4,9 TWh/år mot 0,3. Troligen snitt 3 / flow-based som binder, inte gränsen. run790.
   ntc_override: {"SE-N:SE-S": 5400, "NO-S:SE-S": 500}
+  # Aurora: SE-N–FI 1550 → 2000 MW från 2025-11-14 (zones.yaml:link_upgrades; schemat SE1→FI steg 1300 → 2000
+  # den dagen). run796: FI 14 nov–31 dec 2025 58,2 → 53,4 (uppmätt 44,7), drift +3,10 med oförändrade ankare.
+  link_upgrades: true
 
 dispatch:
   # Ankare per zon för DAGENS flotta. 2040-kurvans egna ankare är kalibrerade mot 2040-systemet

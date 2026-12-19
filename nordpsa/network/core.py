@@ -23,6 +23,16 @@ def add_links(n: pypsa.Network, cfg: dict) -> None:
             efficiency=1.0,
             marginal_cost=0.0,
         )
+    for z0, z1, old, new, t in cfg.get("link_upgrades_active", []):
+        name = f"{z0}-{z1}"
+        before = n.snapshots < pd.Timestamp(t)
+        n.links.at[name, "p_nom"] = new
+        pu = pd.Series(1.0, index=n.snapshots)
+        pu[before] = old / new
+        n.links_t.p_max_pu[name] = pu
+        n.links_t.p_min_pu[name] = -pu
+        print(f"  → länk {name}: {old:.0f} → {new:.0f} MW från {t} "
+              f"({int(before.sum())} tidssteg före, grid.link_upgrades)")
 
 
 def add_loads(n: pypsa.Network, load: pd.DataFrame) -> None:

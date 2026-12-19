@@ -265,6 +265,18 @@ def prepare_config(cfg: dict, s: dict) -> dict:
             print(f"  → NTC-override {z0}-{z1}: {link[2]} → {float(mw):.0f} MW")
             link[2] = float(mw)
 
+    cfg["link_upgrades_active"] = []
+    if s["grid"]["link_upgrades"]:
+        for z0, z1, mw, t in cfg.get("link_upgrades", []):
+            hit = [link for link in cfg.get("links", []) if link[0] == z0 and link[1] == z1]
+            if not hit:
+                raise SystemExit(f"grid.link_upgrades: hittade ingen intern länk {z0}-{z1}")
+            old = float(hit[0][2])
+            if old >= float(mw):
+                print(f"  → länkförstärkning {z0}-{z1} hoppas över: redan {old:.0f} ≥ {float(mw):.0f} MW")
+                continue
+            cfg["link_upgrades_active"].append((z0, z1, old, float(mw), str(t)))
+
     for zone, frac in (s["hydro"]["soc_initial"] or {}).items():
         if zone not in cfg.get("zones", {}):
             raise SystemExit(f"hydro.soc_initial: okänd zon {zone!r}")

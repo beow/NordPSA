@@ -348,6 +348,12 @@ links:
                           # exakt vid 2015 = publ. asymmetri 2015/2415. Var 2400
   - [SE-S, FI,    1200]   # Fenno-Skan. q95 = max = 1200 i BÅDE 2023-24 och 2026 YtD. Hårt tak
 
+# Interna länkar som förstärktes INOM 2023–25: [z0, z1, MW efter, driftstart (UTC)]. Med grid.link_upgrades
+# (dagens värld) får länken p_nom = MW efter och före driftstarten p_max_pu = −p_min_pu = gammal/ny.
+link_upgrades:
+  - [SE-N, FI, 2000, "2025-11-14 00:00"]   # Aurora. Schema SE1→FI max ~1300 t.o.m. 13 nov, 2000 den 14 nov;
+                                           # därefter q95 1940–1970/månad. FI→SE1 p99 1050 → 1690 (symmetrisk länk)
+
 # Tidsdimension via körtyp: `nordpsa today` modellerar historiska 2023-2025
 # och använder NTC ovan; expansionskörningar modellerar framtida system och får
 # post-utbyggnads-NTC nedan (scenario.post_expansion_ntc, satt i worlds/2040_svk_mm.yaml).

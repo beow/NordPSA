@@ -50,6 +50,8 @@ vre:
 grid:
   ntc_override: {}          # fri tabell, "Z0:Z1": MW — efter demand-scenariots ntc_overrides
   expand_link: []           # [[z0, z1, M€/MW, golv|null, tak]]: endogen länkutbyggnad
+  link_upgrades: false      # interna länkar som förstärktes inom perioden (zones.yaml:link_upgrades, t.ex. Aurora
+                            # SE-N–FI 1550 → 2000 MW från 2025-11-14): ny kapacitet först från driftstarten
 
 market:
   enabled: true             # false = inga kontinentkablar
