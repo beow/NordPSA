@@ -114,6 +114,33 @@ def _load_dk_ec() -> pd.DataFrame:
     return df
 
 
+# Sol som redan är nedreglerad vid negativt pris i rådata: zon → (väderreferens,
+# MBA:er vars pris styr). DK:s solparker stänger av vid pris ≤ 0 (mätt 2023–25:
+# kvot DK/SE-S 0,79–0,88 vid pris ≤ 0 mot 1,05–1,14 annars, 1,0/1,9/6,3 % av
+# årsenergin). Modellen nedreglerar själv; indata ska vara tillgänglig sol.
+SOLAR_CURTAIL_FILL = {"DK": ("SE-S", ["DK1", "DK2"])}
+
+
+def _fill_curtailed_solar(solar: pd.Series, ref: pd.Series,
+                          price: pd.Series) -> pd.Series:
+    """Ersätter sol i timmar med pris ≤ 0 med ref × kvot.
+
+    Kvoten (zon/ref) tas per (år, månad, timme) från timmar med positivt pris.
+    Ersättning, inte max(uppmätt, förväntad): max lägger till brus (+1–2,5 %
+    i liknande billiga timmar med positivt pris), ersättning ger ≈ 0 där.
+    """
+    df = pd.concat({"s": solar, "r": ref, "p": price}, axis=1).dropna()
+    key = [df.index.year, df.index.month, df.index.hour]
+    pos = df["p"] > 0
+    k = (df["s"].where(pos).groupby(key).transform("sum")
+         / df["r"].where(pos).groupby(key).transform("sum"))
+    expected = (k * df["r"]).fillna(df["s"])
+    out = solar.copy()
+    neg = df.index[~pos]
+    out.loc[neg] = expected.loc[neg]
+    return out
+
+
 def build_vre_profiles(out_dir: Path = PROCESSED_DIR) -> pd.DataFrame:
     """
     Normaliserade kapacitetsfaktorer (p_max_pu) för vind (on/offshore) och sol.
@@ -139,6 +166,16 @@ def build_vre_profiles(out_dir: Path = PROCESSED_DIR) -> pd.DataFrame:
             offshore = df["windOffshore"].fillna(0)
             solar    = df["solar"].fillna(0)
             source   = "eSett"
+
+        if zone in SOLAR_CURTAIL_FILL:
+            ref_zone, mbas = SOLAR_CURTAIL_FILL[zone]
+            ref   = load_raw("production", ref_zone)["solar"].fillna(0)
+            price = pd.concat([_load_mba_price(m) for m in mbas], axis=1).min(axis=1)
+            filled = _fill_curtailed_solar(solar, ref, price)
+            added  = (filled - solar).groupby(solar.index.year).sum() / solar.groupby(solar.index.year).sum()
+            print(f"  {zone}: sol vid pris ≤ 0 fylld från {ref_zone} "
+                  + " ".join(f"{y} {a:+.1%}" for y, a in added.items()))
+            solar = filled
 
         def _normalise(series: pd.Series, fleet_factor: float = 1.0) -> tuple[pd.Series, float]:
             """p_nom = p99 / fleet_factor; p_max_pu = series / p_nom.
