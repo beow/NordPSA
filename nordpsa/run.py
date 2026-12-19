@@ -263,7 +263,7 @@ def run(s: dict, label: str, desc: str | None = None, dry_run: bool = False) -> 
     cfg    = inp.load_config()
     extras = world.prepare_config(cfg, s)
 
-    data = inp.load_inputs()
+    data = inp.load_inputs(dk_thermal_all=bool(s["scenario"]["dk_thermal_all"]))
     vre  = s["vre"]
     data["vre_profiles"] = inp.boost_capfac(data["vre_profiles"],
                                             float(vre["onwind_capfac_increase"]), "wind_onshore")

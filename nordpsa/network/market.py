@@ -24,18 +24,34 @@ def add_market_connections(
     me = cfg.get("market_elasticity") or {}
     if me.get("enabled", False):
         _add_market_staircase(n, cfg, market_prices, me)
-        return
-    for name, zone, p_nom, price_bzn in cfg.get("market_connections", []):
-        mc = market_prices[price_bzn]
-        n.add(
-            "Generator", name,
-            bus=zone,
-            carrier="market",
-            p_nom=p_nom,
-            p_min_pu=-1.0,
-            p_max_pu=1.0,
-            marginal_cost=mc,
-        )
+    else:
+        for name, zone, p_nom, price_bzn in cfg.get("market_connections", []):
+            mc = market_prices[price_bzn]
+            n.add(
+                "Generator", name,
+                bus=zone,
+                carrier="market",
+                p_nom=p_nom,
+                p_min_pu=-1.0,
+                p_max_pu=1.0,
+                marginal_cost=mc,
+            )
+    _apply_in_service(n, cfg.get("market_in_service") or {})
+
+
+def _apply_in_service(n: pypsa.Network, start: Dict[str, str]) -> None:
+    """Kabel ur drift före sin driftstart (market.in_service_dates): ventilen eller trappans
+    alla steg får p_max_pu = p_min_pu = 0 i tidsstegen före tidpunkten."""
+    for name, t in start.items():
+        before = n.snapshots < pd.Timestamp(t)
+        gens = [g for g in n.generators.index if g == name or g.startswith(f"{name} ")]
+        for g in gens:
+            for attr in ("p_max_pu", "p_min_pu"):
+                s = pd.Series(float(n.generators.at[g, attr]), index=n.snapshots)
+                s[before] = 0.0
+                getattr(n.generators_t, attr)[g] = s
+        if gens and before.any():
+            print(f"  → {name} ur drift före {t} ({int(before.sum())} tidssteg, market.in_service_dates)")
 
 
 def _add_market_staircase(

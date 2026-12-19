@@ -93,6 +93,11 @@ market_connections:
                                    # enda överträdelse ⇒ hårt tak, samma fingeravtryck som NO-S↔DK 1680.
                                    # Gemini föreslog 1400 (nameplate) — AVSLAGET på mätningen
 
+# Driftstart för kablar som öppnade inom 2023–25 = första schemalagda flöde (ENTSO-E sched_*).
+# Används bara med market.in_service_dates (dagens värld): före tidpunkten är kabeln ur drift.
+market_in_service_from:
+  DK GB: "2023-12-29 15:00"        # Viking Link (UTC). Utan detta exporterade dagens värld 4,8 TWh 2023
+
 # Pris-elasticitet vid kontinentgränserna — UNDERLAG för pristrappa i expansion.
 # EJ INKOPPLAT ÄNNU (ingen kod läser detta; enabled=false).
 # S = prisspread (€/MWh) vid full NTC: hur mycket gränspriset rör sig när Norden

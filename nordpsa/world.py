@@ -291,6 +291,11 @@ def prepare_config(cfg: dict, s: dict) -> dict:
             mc[2] = float(mw)
     if not mk["enabled"]:
         cfg["market_connections"] = []
+    cfg["market_in_service"] = {}
+    if mk["in_service_dates"]:
+        names = {m[0] for m in cfg.get("market_connections", [])}
+        cfg["market_in_service"] = {c: str(t) for c, t in (cfg.get("market_in_service_from") or {}).items()
+                                    if c in names}
 
     spill = s[mode]["spill_cost"]
     cfg["costs"]["hydro"]["spill_cost_eur_per_mwh"] = spill

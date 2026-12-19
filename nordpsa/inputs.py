@@ -16,12 +16,26 @@ def load_config() -> dict:
         return yaml.safe_load(f)
 
 
-def load_inputs() -> dict:
-    """Laddar alla förberedda indata från data/processed/."""
+def load_inputs(dk_thermal_all: bool = False) -> dict:
+    """Laddar alla förberedda indata från data/processed/.
+
+    dk_thermal_all: DK:s must-run = all uppmätt värmekraft (thermal_dk_all.parquet) i stället
+    för avfall + halva biomassan (scenario.dk_thermal_all, dagens värld)."""
     load_df   = pd.read_parquet(PROC_DIR / "load.parquet")
     vre       = pd.read_parquet(PROC_DIR / "vre_profiles.parquet")
     nuclear   = pd.read_parquet(PROC_DIR / "nuclear_profile.parquet")
     thermal   = pd.read_parquet(PROC_DIR / "thermal_profile.parquet")
+    if dk_thermal_all:
+        path = PROC_DIR / "thermal_dk_all.parquet"
+        if not path.exists():
+            raise SystemExit(f"scenario.dk_thermal_all: saknar {path.relative_to(ROOT)} — kör "
+                             "python scripts/build_inputs.py --only thermal")
+        dk = pd.read_parquet(path)["DK"]
+        old = thermal["DK"].sum()
+        thermal["DK"] = dk.reindex(thermal.index).fillna(0.0)
+        yrs = len(thermal) / 8760
+        print(f"  → DK must-run termisk: all uppmätt värmekraft {thermal['DK'].sum() / 1e6 / yrs:.1f} "
+              f"TWh/år (var {old / 1e6 / yrs:.1f}; scenario.dk_thermal_all)")
     prices_df = pd.read_parquet(PROC_DIR / "market_prices.parquet")
 
     with open(PROC_DIR / "vre_pnom.yaml") as f:

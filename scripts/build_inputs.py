@@ -356,6 +356,14 @@ def build_thermal_profile(out_dir: Path = PROCESSED_DIR) -> pd.DataFrame:
     out.index.name = "time"
     out.to_parquet(out_dir / "thermal_profile.parquet")
     print(f"  → thermal_profile.parquet  ({len(out)} rader)")
+
+    # DK med HELA den uppmätta värmekraften (kol, gas, olja, biomassa, avfall) för dagens
+    # värld (scenario.dk_thermal_all). Must-run-profilen ovan är 2040-tolkningen.
+    dk_ec = _load_dk_ec()
+    dk_all = sum(dk_ec.get(c, pd.Series(0.0, index=dk_ec.index)).fillna(0)
+                 for c in ("coal", "gas", "fossil_oil", "biomass", "waste")).clip(lower=0)
+    pd.DataFrame({"DK": dk_all}).rename_axis("time").to_parquet(out_dir / "thermal_dk_all.parquet")
+    print(f"  → thermal_dk_all.parquet  (DK {dk_all.sum() / 1e6 / (len(dk_all) / 8760):.1f} TWh/år)")
     return out
 
 

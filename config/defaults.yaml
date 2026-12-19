@@ -30,6 +30,8 @@ scenario:
   post_expansion_ntc: false # applicera zones.yaml:links_expansion_overrides (framtida nät)
   extra_load_mw: {}         # fri tabell, zon: MW flat extra last
   low_hydro: null           # {factor: 0.6, year: 2024}: skala ett års tillrinning + RoR
+  dk_thermal_all: false     # DK:s must-run = ALL uppmätt värmekraft (kol, gas, olja, biomassa, avfall; Energy
+                            # Charts, ~10 TWh/år) i stället för avfall + halva biomassan (~3). För dagens värld
 
 nuclear:
   add: []                   # [[zon, antal, seed]]: NY extendable kärnkraft, syntetisk tillgänglighet
@@ -55,6 +57,8 @@ market:
   ntc_override: {}          # fri tabell, kabelnamn: MW
   price_scale: null         # multiplicera ALLA kontinentpriser (efter scenariots nivå); känslighet
   elasticity: true          # pristrappa vid kontinentgränsen (zones.yaml:market_elasticity)
+  in_service_dates: false   # kablar ur drift före zones.yaml:market_in_service_from (dagens värld;
+                            # 2040 har dem hela perioden)
 
 heat:
   enabled: false            # fjärrvärmesektorn (zones.yaml:heat)
